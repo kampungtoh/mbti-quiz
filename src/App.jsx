@@ -249,10 +249,10 @@ ENTJ面對混亂的系統時如魚得水，能立刻拆解問題、梳理流程�
 
 const TYPE_ORDER = ['ISTJ','ISFJ','INFJ','INTJ','ISTP','ISFP','INFP','INTP','ESTP','ESFP','ENFP','ENTP','ESTJ','ESFJ','ENFJ','ENTJ'];
 
-async function sendToSheet(name, mbti, title) {
+async function sendToSheet(name, dept, mbti, title) {
   if (!SHEET_URL || SHEET_URL.includes('你的部署ID')) return;
   try {
-    await fetch(SHEET_URL, { method:'POST', body: JSON.stringify({ name, mbti, title }) });
+    await fetch(SHEET_URL, { method:'POST', body: JSON.stringify({ name, dept, mbti, title }) });
   } catch(e) {
     console.warn('Google Sheets 寫入失敗（不影響使用）：', e.message);
   }
@@ -291,6 +291,8 @@ const G = `
 export default function App() {
   const [phase,setPhase]=useState('intro');
   const [name,setName]=useState('');
+  const [dept,setDept]=useState('品質管理部');
+  const [customDept,setCustomDept]=useState('');
   const [ans,setAns]=useState({});
   const [qIdx,setQIdx]=useState(0);
   const [mbti,setMbti]=useState(null);
@@ -314,9 +316,10 @@ export default function App() {
   };
   const submit=async()=>{
     const type=calcMBTI(ans);setMbti(type);
-    const entry={name,mbti:type,ts:Date.now()};
+    const finalDept = dept === '其他自填' ? customDept : dept;
+    const entry={name,dept:finalDept,mbti:type,ts:Date.now()};
     const nt=[...team,entry];setTeam(nt);await save(nt);
-    await sendToSheet(name,type,TYPES[type]?.title||'');
+    await sendToSheet(name,finalDept,type,TYPES[type]?.title||'');
     setPhase('result');
   };
   const retake=()=>{setAns({});setQIdx(0);setMbti(null);setFlash(null);setAKey(k=>k+1);setBrowse(null);setPhase('intro');};
@@ -325,7 +328,7 @@ export default function App() {
     <div style={{minHeight:'100vh',background:'#FAF5EE',fontFamily:"'Noto Serif TC',Georgia,serif",display:'flex',flexDirection:'column'}}>
       <style>{G}</style>
       <div style={{flex:1}}>
-        {phase==='intro'&&!browse&&<Intro name={name} setName={setName} team={team} onStart={()=>{if(name.trim())setPhase('quiz');}} onTeam={()=>setPhase('team')} onBrowse={()=>setPhase('browse')}/>}
+        {phase==='intro'&&!browse&&<Intro name={name} setName={setName} dept={dept} setDept={setDept} customDept={customDept} setCustomDept={setCustomDept} team={team} onStart={()=>{const valid=name.trim()&&(dept!=='其他自填'||customDept.trim());if(valid)setPhase('quiz');}} onTeam={()=>setPhase('team')} onBrowse={()=>setPhase('browse')}/>}
         {phase==='quiz'&&<Quiz q={QUESTIONS[qIdx]} qIdx={qIdx} total={QUESTIONS.length} answered={answered} allDone={allDone} flash={flash} ans={ans} aKey={aKey} onPick={pick} onBack={()=>setPhase('intro')} onJump={i=>{setQIdx(i);setAKey(k=>k+1);}} onSubmit={submit}/>}
         {phase==='result'&&!browse&&<Result name={name} mbti={mbti} data={TYPES[mbti]} onRetake={retake} onTeam={()=>setPhase('team')} onBrowse={()=>setPhase('browse')}/>}
         {phase==='browse'&&!browse&&<Browse onSelect={t=>setBrowse(t)} onBack={()=>setPhase(mbti?'result':'intro')}/>}
@@ -338,7 +341,8 @@ export default function App() {
 }
 
 // ─── INTRO ───────────────────────────────────────────────────────────
-function Intro({name,setName,team,onStart,onTeam,onBrowse}){
+function Intro({name,setName,dept,setDept,customDept,setCustomDept,team,onStart,onTeam,onBrowse}){
+  const valid=name.trim()&&(dept!=='其他自填'||customDept.trim());
   return(
     <div className="fi" style={{maxWidth:480,margin:'0 auto',padding:'44px 22px'}}>
       <div style={{marginBottom:36}}>
@@ -361,10 +365,17 @@ function Intro({name,setName,team,onStart,onTeam,onBrowse}){
       </div>
       <div style={{marginBottom:22}}>
         <label style={{display:'block',fontFamily:"'Noto Sans TC'",fontSize:13,color:'#6E6E73',marginBottom:7,fontWeight:500}}>輸入你的姓名（供團隊統計使用）</label>
-        <input className="ni" placeholder="例：王小明" value={name} onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')onStart();}} maxLength={20}/>
+        <input className="ni" placeholder="例：王小明" value={name} onChange={e=>setName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&valid)onStart();}} maxLength={20} style={{marginBottom:18}}/>
+        
+        <label style={{display:'block',fontFamily:"'Noto Sans TC'",fontSize:13,color:'#6E6E73',marginBottom:7,fontWeight:500}}>選擇部門</label>
+        <select className="ni" value={dept} onChange={e=>setDept(e.target.value)} style={{marginBottom:dept==='其他自填'?18:0,appearance:'none',backgroundImage:'url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M7%2010L12%2015L17%2010%22%20stroke%3D%22%23AEAEB2%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E")',backgroundRepeat:'no-repeat',backgroundPosition:'right 16px center'}}>
+          <option value="品質管理部">品質管理部</option>
+          <option value="其他自填">其他自填</option>
+        </select>
+        {dept==='其他自填'&&<input className="ni" placeholder="請輸入部門名稱" value={customDept} onChange={e=>setCustomDept(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&valid)onStart();}} maxLength={20}/>}
       </div>
       <div style={{display:'flex',flexDirection:'column',gap:10}}>
-        <button className="bp" onClick={onStart} style={{opacity:name.trim()?1:0.45}}>開始測驗 →</button>
+        <button className="bp" onClick={()=>{if(valid)onStart();}} style={{opacity:valid?1:0.45}}>開始測驗 →</button>
         <button className="bg" onClick={onBrowse}>📖 瀏覽 16 型人格說明</button>
         {team.length>0&&<button className="bg" onClick={onTeam}>📊 查看團隊分佈（{team.length} 人已完成）</button>}
       </div>
@@ -615,9 +626,12 @@ function Team({team,onBack,onClear}){
                 const d=TYPES[e.mbti];
                 return(
                   <div key={i} className="tp">
-                    <div style={{display:'flex',alignItems:'center',gap:9}}>
-                      <span style={{fontSize:15}}>{d?.emoji||'?'}</span>
-                      <span style={{fontFamily:"'Noto Sans TC'",fontSize:14,color:'#1C1C1E',fontWeight:500}}>{e.name}</span>
+                    <div style={{display:'flex',alignItems:'center',gap:9,flexWrap:'wrap'}}>
+                      <div style={{display:'flex',alignItems:'center',gap:9}}>
+                        <span style={{fontSize:15}}>{d?.emoji||'?'}</span>
+                        <span style={{fontFamily:"'Noto Sans TC'",fontSize:14,color:'#1C1C1E',fontWeight:500}}>{e.name}</span>
+                      </div>
+                      {e.dept && <span style={{fontFamily:"'Noto Sans TC'",fontSize:11,color:'#8E8E93',background:'#F4EDE4',padding:'3px 6px',borderRadius:4}}>{e.dept}</span>}
                     </div>
                     <div style={{display:'flex',alignItems:'center',gap:7}}>
                       <span style={{fontFamily:"'Noto Sans TC'",fontSize:13,fontWeight:700,color:d?.color||'#555'}}>{e.mbti}</span>
