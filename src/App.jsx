@@ -335,7 +335,7 @@ export default function App() {
         {browse&&<Detail type={browse} data={TYPES[browse]} onSelect={t=>setBrowse(t)} onBack={()=>setBrowse(null)}/>}
         {phase==='team'&&<Team team={team} onBack={()=>setPhase(mbti?'result':'intro')} onClear={async()=>{setTeam([]);await save([]);}}/>}
       </div>
-      <footer className="ft">奇美醫療財團法人奇美醫院品質管理部內部訓練專用<br/>資料來源：《經理人》2026年4月號「MBTI工作術」</footer>
+      <footer className="ft">奇美醫療財團法人奇美醫院品質管理部內部訓練專用<br/>資料來源：《經理人》2026年4月號「MBTI工作術」、<a href="https://www.16type.com/" target="_blank" rel="noopener noreferrer" style={{color:'#AEAEB2',textDecoration:'underline'}}>https://www.16type.com/</a></footer>
     </div>
   );
 }
